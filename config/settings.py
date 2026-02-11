@@ -9,5 +9,14 @@ class Settings(BaseSettings):
     api_host: str = "0.0.0.0"
     api_port: int = 8000
 
+    # Phase 2: LLM (Gemini API – https://aistudio.google.com/app/apikey)
+    gemini_api_key: str = ""
+    google_api_key: str = ""  # deprecated alias; use GEMINI_API_KEY
+    llm_model: str = "gemini-2.0-flash"
+
+    # Rate limit: token bucket (request-based), refill per second, capacity
+    rate_limit_capacity: int = 100
+    rate_limit_refill_per_second: float = 100 / 60  # 100 requests per minute
+
 
 settings = Settings()

@@ -8,6 +8,7 @@ app = Celery(
     "orchestrator",
     broker=settings.celery_broker_url,
     backend=settings.redis_url,
+    include=["src.worker.tasks.llm"],
 )
 
 app.conf.update(
