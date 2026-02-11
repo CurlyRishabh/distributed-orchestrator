@@ -1,12 +1,12 @@
-# Distributed Orchestrator (Phase 1)
+# Distributed Orchestrator
 
-Phase 1: Simple queue — API enqueues a task to Redis; a Celery worker runs it (5s delay) and returns "Received Task".
+Phase 1: Simple queue. Phase 2: LLM worker + Redis token-bucket rate limiter.
 
 ## Prerequisites
 
 - Python 3.10+
 - Docker (for Redis)
-- Optional: copy `.env.example` to `.env` and adjust
+- Copy `.env.example` to `.env` and set `GOOGLE_API_KEY` for Phase 2 LLM tasks (get one at [Google AI Studio](https://aistudio.google.com/apikey))
 
 ## Setup
 
@@ -72,17 +72,49 @@ uvicorn src.api.main:app --reload --host 0.0.0.0 --port 8000
    curl http://localhost:8000/health
    ```
 
-## Project layout (Phase 1)
+---
+
+## Phase 2: LLM worker and rate limiter
+
+Requires `GOOGLE_API_KEY` in `.env` (Google AI Studio API key). The worker uses a Redis token bucket so you can run many requests without hitting provider rate limits (default: 100 requests/minute).
+
+### Endpoints
+
+- **POST /tasks/llm** — Enqueue an LLM task. Body: `{"prompt": "Your question here"}`. Returns `task_id`.
+- **GET /tasks/llm/{task_id}** — Get result: `{"status": "SUCCESS", "result": {"text": "...", "usage": {...}}}`.
+
+### Test Phase 2
+
+```bash
+# Enqueue
+curl -X POST http://localhost:8000/tasks/llm -H "Content-Type: application/json" -d '{"prompt": "Say hello in one word"}'
+
+# Get result (use task_id from above)
+curl http://localhost:8000/tasks/llm/<task_id>
+```
+
+### Config (optional in `.env`)
+
+- `RATE_LIMIT_CAPACITY` — bucket size (default 100)
+- `RATE_LIMIT_REFILL_PER_SECOND` — refill rate (default 100/60)
+- `LLM_MODEL` — Gemini model, e.g. `gemini-1.5-flash` (default), `gemini-1.5-pro`, `gemini-2.0-flash`
+
+---
+
+## Project layout
 
 ```
-config/settings.py     # Redis URL, etc.
+config/settings.py       # Redis, API, LLM, rate limit
 src/
-  api/main.py          # FastAPI app
-  api/routes/tasks.py  # POST /tasks/hello, GET /tasks/hello/{task_id}
-  worker/worker.py     # Celery app + hello_task (5s sleep)
-docker-compose.yml     # Redis
+  api/main.py            # FastAPI app
+  api/routes/tasks.py    # /tasks/hello, /tasks/llm (POST + GET)
+  worker/
+    worker.py            # Celery app + hello_task; includes llm task
+    rate_limiter.py      # Redis token bucket (Phase 2)
+    tasks/llm.py         # llm_task: acquire token → call LLM
+docker-compose.yml       # Redis
 ```
 
-## Next (Phase 2)
+## Next (Phase 3)
 
-- LLM worker task and Redis-based rate limiter (token bucket).
+- Persistent state (PostgreSQL/Redis) and retries with exponential backoff.
