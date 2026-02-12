@@ -3,6 +3,7 @@ from pydantic import BaseModel
 
 from src.worker.worker import app as celery_app, hello_task
 from src.worker.tasks.llm import llm_task
+from src.state.store import create_task, get_task, set_celery_task_id
 
 router = APIRouter()
 
@@ -45,13 +46,24 @@ class LLMPayload(BaseModel):
 
 @router.post("/llm")
 def enqueue_llm(payload: LLMPayload):
-    """Enqueue an LLM task. Worker acquires rate-limit token then calls the configured model."""
-    task = llm_task.delay(payload.prompt, task_id=None)
-    return {"task_id": task.id, "status": "queued"}
+    """Create task in state (PENDING), enqueue worker. Returns our task_id for GET /llm/{task_id}."""
+    task_id = create_task({"prompt": payload.prompt})
+    celery_result = llm_task.delay(payload.prompt, task_id)
+    set_celery_task_id(task_id, celery_result.id)
+    return {"task_id": task_id, "status": "queued"}
 
 
 @router.get("/llm/{task_id}")
 def get_llm_result(task_id: str):
-    """Get the result of an LLM task (text + usage)."""
-    result = celery_app.AsyncResult(task_id)
-    return _task_response(task_id, result)
+    """Get task status and result from persistent state (Phase 3)."""
+    state = get_task(task_id)
+    if state is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return {
+        "task_id": state["task_id"],
+        "status": state["status"],
+        "result": state.get("result"),
+        "error": state.get("error"),
+        "created_at": state.get("created_at"),
+        "updated_at": state.get("updated_at"),
+    }

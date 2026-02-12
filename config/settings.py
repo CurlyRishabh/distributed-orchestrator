@@ -18,5 +18,8 @@ class Settings(BaseSettings):
     rate_limit_capacity: int = 100
     rate_limit_refill_per_second: float = 100 / 60  # 100 requests per minute
 
+    # Phase 3: State store (PostgreSQL)
+    database_url: str = "postgresql://postgres:postgres@localhost:5432/orchestrator"
+
 
 settings = Settings()

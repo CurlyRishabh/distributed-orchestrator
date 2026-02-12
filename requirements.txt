@@ -7,3 +7,8 @@ pydantic-settings==2.6.1
 
 # Phase 2: LLM + rate limiting (official Gemini API: https://ai.google.dev/gemini-api/docs)
 google-genai>=1.0.0
+
+# Phase 3: Persistent state + retries
+sqlalchemy>=2.0.0
+psycopg2-binary>=2.9.9
+tenacity>=8.2.0
