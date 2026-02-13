@@ -21,5 +21,8 @@ class Settings(BaseSettings):
     # Phase 3: State store (PostgreSQL)
     database_url: str = "postgresql://postgres:postgres@localhost:5432/orchestrator"
 
+    # Phase 4: Observability (worker pushes to Pushgateway; optional)
+    metrics_pushgateway_url: str = "http://localhost:9091"
+
 
 settings = Settings()

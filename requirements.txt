@@ -12,3 +12,6 @@ google-genai>=1.0.0
 sqlalchemy>=2.0.0
 psycopg2-binary>=2.9.9
 tenacity>=8.2.0
+
+# Phase 4: Observability
+prometheus-client>=0.21.0

@@ -1,0 +1,11 @@
+# Phase 4: Scrape API /metrics and Pushgateway (worker metrics).
+scrape_configs:
+  - job_name: "orchestrator-api"
+    static_configs:
+      - targets: ["host.docker.internal:8000"]
+    metrics_path: /metrics
+
+  - job_name: "pushgateway"
+    honor_labels: true
+    static_configs:
+      - targets: ["pushgateway:9091"]

@@ -1,9 +1,11 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import Response
+from prometheus_client import REGISTRY, generate_latest
 
-from config.settings import settings
 from src.api.routes import tasks
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -17,3 +19,12 @@ app.include_router(tasks.router, prefix="/tasks", tags=["tasks"])
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/metrics")
+def metrics():
+    """Prometheus scrape endpoint (Phase 4). LLM metrics are pushed from workers to Pushgateway."""
+    return Response(
+        content=generate_latest(REGISTRY),
+        media_type="text/plain; charset=utf-8",
+    )
