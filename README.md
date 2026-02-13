@@ -1,6 +1,6 @@
 # Distributed Orchestrator
 
-Phase 1: Simple queue. Phase 2: LLM worker + rate limiter. Phase 3: Persistent state (PostgreSQL) + retries.
+Phase 1: Simple queue. Phase 2: LLM worker + rate limiter. Phase 3: Persistent state (PostgreSQL) + retries. Phase 4: Observability (Prometheus + Grafana).
 
 ## Prerequisites
 
@@ -34,6 +34,9 @@ From the **project root** (so `config` and `src` are on `PYTHONPATH`). If you ge
 ```bash
 celery -A src.worker.worker worker --loglevel=info
 ```
+
+On **macOS**, if you see `objc_initializeAfterForkError` or the worker crashing on task run, use the solo pool (no fork):  
+`celery -A src.worker.worker worker --loglevel=info --pool=solo`
 
 Leave this terminal running. You should see "celery@... ready."
 
@@ -116,13 +119,36 @@ curl http://localhost:8000/tasks/llm/<task_id>
 
 ---
 
+## Phase 4: Observability (Prometheus + Grafana)
+
+- **Metrics:** The worker records `llm_request_duration_seconds` (histogram by model and status) and `tokens_consumed_total` (counter by model and type: prompt/completion) and pushes them to a **Pushgateway**. The API exposes **GET /metrics** for Prometheus.
+- **Stack:** Run `docker compose up -d pushgateway prometheus grafana`. Prometheus scrapes the API and the Pushgateway; Grafana (http://localhost:3000, admin/admin) can use Prometheus as a data source.
+
+### Run Phase 4
+
+1. Start the observability stack: `docker compose up -d pushgateway prometheus grafana`
+2. Ensure the worker can reach the Pushgateway (default `METRICS_PUSHGATEWAY_URL=http://localhost:9091` in `.env`).
+3. Run some LLM tasks; the worker will push metrics after each task.
+4. In Grafana: add data source **Prometheus** with URL `http://prometheus:9090` (from inside Docker) or `http://host.docker.internal:9090` (from host). Create panels, e.g.:
+   - **LLM request duration:** `histogram_quantile(0.95, rate(llm_request_duration_seconds_bucket[5m]))`
+   - **Tokens consumed:** `sum(rate(tokens_consumed_total[5m])) by (type)`
+
+### Config (optional in `.env`)
+
+- `METRICS_PUSHGATEWAY_URL` — where the worker pushes metrics (default http://localhost:9091)
+
+---
+
 ## Project layout
 
 ```
-config/settings.py       # Redis, API, LLM, rate limit, database_url
+config/settings.py       # Redis, API, LLM, DB, metrics_pushgateway_url
+docker/prometheus.yml    # Prometheus scrape config (API + Pushgateway)
 src/
-  api/main.py            # FastAPI app
+  api/main.py            # FastAPI app; GET /metrics (Phase 4)
   api/routes/tasks.py    # /tasks/hello, /tasks/llm (POST + GET from state)
+  observability/
+    metrics.py           # record_llm_request; worker pushes to Pushgateway
   state/
     models.py            # TaskState (task_id, status, payload, result, error)
     store.py             # create_task, set_running, set_completed, set_failed, get_task
@@ -130,10 +156,6 @@ src/
   worker/
     worker.py            # Celery app + hello_task; includes llm task
     rate_limiter.py      # Redis token bucket (Phase 2)
-    tasks/llm.py         # llm_task: state + retries (tenacity) + Gemini
-docker-compose.yml       # Redis, Postgres
+    tasks/llm.py         # llm_task: state + retries + metrics (Phase 4)
+docker-compose.yml       # Redis, Postgres, Pushgateway, Prometheus, Grafana
 ```
-
-## Next (Phase 4)
-
-- Observability: Prometheus metrics (`llm_request_duration_seconds`, `tokens_consumed_total`) and Grafana.
