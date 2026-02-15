@@ -42,13 +42,24 @@ def get_hello_result(task_id: str):
 
 class LLMPayload(BaseModel):
     prompt: str
+    task_type: str | None = None  # text, lite, gemma, tts, image, video, embedding, audio, specialized
+    model: str | None = None  # explicit Gemini model id (e.g. gemini-2.5-flash)
 
 
 @router.post("/llm")
 def enqueue_llm(payload: LLMPayload):
     """Create task in state (PENDING), enqueue worker. Returns our task_id for GET /llm/{task_id}."""
-    task_id = create_task({"prompt": payload.prompt})
-    celery_result = llm_task.delay(payload.prompt, task_id)
+    task_id = create_task({
+        "prompt": payload.prompt,
+        "task_type": payload.task_type,
+        "model": payload.model,
+    })
+    celery_result = llm_task.delay(
+        payload.prompt,
+        task_id,
+        task_type=payload.task_type,
+        model_id=payload.model,
+    )
     set_celery_task_id(task_id, celery_result.id)
     return {"task_id": task_id, "status": "queued"}
 
