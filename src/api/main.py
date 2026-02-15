@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.responses import Response
 from prometheus_client import REGISTRY, generate_latest
 
-from src.api.routes import tasks
+from src.api.routes import tasks, resume
 
 
 @asynccontextmanager
@@ -14,6 +14,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Distributed Orchestrator", lifespan=lifespan)
 app.include_router(tasks.router, prefix="/tasks", tags=["tasks"])
+app.include_router(resume.router, prefix="/tasks/resume", tags=["resume"])
 
 
 @app.get("/health")
