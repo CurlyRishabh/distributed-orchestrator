@@ -5,6 +5,8 @@ Import model lists from type-specific modules; resolve model for task_type or mo
 from typing import Any
 
 from google import genai
+from google.genai import types as genai_types
+from pydantic import BaseModel as PydanticBaseModel
 
 from src.model.base import BaseLLM
 
@@ -91,3 +93,39 @@ class GeminiLLM(BaseLLM):
                 "total_tokens": getattr(u, "total_token_count", 0) or 0,
             }
         return {"text": text, "usage": usage, "model_id": resolved}
+
+    def generate_structured(
+        self,
+        prompt: str,
+        response_schema: type[PydanticBaseModel],
+        *,
+        model_id: str | None = None,
+        task_type: str | None = None,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        """Call Gemini with structured output. Returns parsed Pydantic model + usage.
+        Uses response_mime_type=application/json and response_schema so the API returns valid JSON."""
+        resolved = self.get_model_for_task(task_type=task_type, model_id=model_id)
+        client = genai.Client(api_key=self._api_key)
+        config = genai_types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=response_schema,
+        )
+        response = client.models.generate_content(
+            model=resolved,
+            contents=prompt,
+            config=config,
+            **kwargs,
+        )
+        usage = {}
+        if getattr(response, "usage_metadata", None):
+            u = response.usage_metadata
+            usage = {
+                "prompt_tokens": getattr(u, "prompt_token_count", 0) or 0,
+                "completion_tokens": getattr(u, "candidates_token_count", 0) or 0,
+                "total_tokens": getattr(u, "total_token_count", 0) or 0,
+            }
+        parsed = getattr(response, "parsed", None)
+        if parsed is None and response.text:
+            parsed = response_schema.model_validate_json(response.text)
+        return {"parsed": parsed, "usage": usage, "model_id": resolved, "text": response.text or ""}
