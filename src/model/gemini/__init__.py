@@ -78,10 +78,13 @@ class GeminiLLM(BaseLLM):
         """Call Gemini generate_content. model_id or task_type selects the model."""
         resolved = self.get_model_for_task(task_type=task_type, model_id=model_id)
         client = genai.Client(api_key=self._api_key)
+        config = genai_types.GenerateContentConfig(temperature=0.0)
+        rest = {k: v for k, v in kwargs.items() if k != "config"}
         response = client.models.generate_content(
             model=resolved,
             contents=prompt,
-            **kwargs,
+            config=config,
+            **rest,
         )
         text = response.text if response.text else ""
         usage = {}
@@ -110,6 +113,7 @@ class GeminiLLM(BaseLLM):
         config = genai_types.GenerateContentConfig(
             response_mime_type="application/json",
             response_schema=response_schema,
+            temperature=0.0,
         )
         response = client.models.generate_content(
             model=resolved,
