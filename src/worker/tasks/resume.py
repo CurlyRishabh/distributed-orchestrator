@@ -47,6 +47,7 @@ def resume_parse_task(
     task_id: str,
     resume_text: str,
     model_id: str | None = None,
+    workflow_id: str | None = None,
 ) -> dict:
     """
     Parse resume text into structured ATS data (Pydantic schema). Updates state RUNNING → COMPLETED/FAILED.
@@ -82,21 +83,33 @@ def resume_parse_task(
             completion_tokens=usage.get("completion_tokens", 0) or 0,
         )
         set_completed(task_id, result)
+        if workflow_id:
+            from src.worker.tasks.workflow import workflow_tick
+            workflow_tick.delay(workflow_id)
         return result
     except ValidationError as e:
         err_msg = f"Model output did not match schema: {e}"
         record_llm_request(model=resolved_model, duration_seconds=time.perf_counter() - start, status="failure")
         set_failed(task_id, err_msg)
+        if workflow_id:
+            from src.worker.tasks.workflow import workflow_tick
+            workflow_tick.delay(workflow_id)
         raise ValueError(err_msg) from e
     except json.JSONDecodeError as e:
         err_msg = f"Failed to parse model output as JSON: {e}"
         record_llm_request(model=resolved_model, duration_seconds=time.perf_counter() - start, status="failure")
         set_failed(task_id, err_msg)
+        if workflow_id:
+            from src.worker.tasks.workflow import workflow_tick
+            workflow_tick.delay(workflow_id)
         raise ValueError(err_msg) from e
     except Exception as e:
         err_msg = str(e)
         record_llm_request(model=resolved_model, duration_seconds=time.perf_counter() - start, status="failure")
         set_failed(task_id, err_msg)
+        if workflow_id:
+            from src.worker.tasks.workflow import workflow_tick
+            workflow_tick.delay(workflow_id)
         raise
 
 
@@ -107,6 +120,7 @@ def resume_screen_task(
     resume_data: dict,
     job_description: str,
     model_id: str | None = None,
+    workflow_id: str | None = None,
 ) -> dict:
     """
     Screen a candidate (structured resume) against a job description (Pydantic schema). Returns score, passed, reason.
@@ -147,19 +161,31 @@ def resume_screen_task(
             completion_tokens=usage.get("completion_tokens", 0) or 0,
         )
         set_completed(task_id, result)
+        if workflow_id:
+            from src.worker.tasks.workflow import workflow_tick
+            workflow_tick.delay(workflow_id)
         return result
     except ValidationError as e:
         err_msg = f"Model output did not match schema: {e}"
         record_llm_request(model=resolved_model, duration_seconds=time.perf_counter() - start, status="failure")
         set_failed(task_id, err_msg)
+        if workflow_id:
+            from src.worker.tasks.workflow import workflow_tick
+            workflow_tick.delay(workflow_id)
         raise ValueError(err_msg) from e
     except json.JSONDecodeError as e:
         err_msg = f"Failed to parse model output as JSON: {e}"
         record_llm_request(model=resolved_model, duration_seconds=time.perf_counter() - start, status="failure")
         set_failed(task_id, err_msg)
+        if workflow_id:
+            from src.worker.tasks.workflow import workflow_tick
+            workflow_tick.delay(workflow_id)
         raise ValueError(err_msg) from e
     except Exception as e:
         err_msg = str(e)
         record_llm_request(model=resolved_model, duration_seconds=time.perf_counter() - start, status="failure")
         set_failed(task_id, err_msg)
+        if workflow_id:
+            from src.worker.tasks.workflow import workflow_tick
+            workflow_tick.delay(workflow_id)
         raise

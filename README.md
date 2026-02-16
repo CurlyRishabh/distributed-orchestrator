@@ -139,6 +139,15 @@ curl http://localhost:8000/tasks/llm/<task_id>
 
 ---
 
+## Resume score workflow (DAG: parse → screen)
+
+- **POST /tasks/resume/score** — Start the full pipeline: parse resume then screen against job description. Body: `{"resume_text": "...", "job_description": "..."}`. Returns `workflow_id`.
+- **GET /tasks/resume/score/{workflow_id}** — Poll for status. When `status` is `COMPLETED`, response includes `score`, `passed`, `reason` from the screen step.
+
+The engine (`src/engine`) runs a tick after each step; when parse completes it enqueues screen with parse output as context.
+
+---
+
 ## Project layout
 
 ```
@@ -147,15 +156,21 @@ docker/prometheus.yml    # Prometheus scrape config (API + Pushgateway)
 src/
   api/main.py            # FastAPI app; GET /metrics (Phase 4)
   api/routes/tasks.py    # /tasks/hello, /tasks/llm (POST + GET from state)
+  api/routes/resume.py   # /tasks/resume/parse, /screen, /score (workflow)
+  engine/
+    dag_parser.py        # WorkflowEngine: dependencies → ready steps
+    workflow_env.py     # run_workflow_tick: enqueue steps, inject context
   observability/
     metrics.py           # record_llm_request; worker pushes to Pushgateway
   state/
-    models.py            # TaskState (task_id, status, payload, result, error)
-    store.py             # create_task, set_running, set_completed, set_failed, get_task
+    models.py            # TaskState, WorkflowRun
+    store.py             # create_task, get_task; create_workflow_run, get_workflow_run
     database.py          # Engine + session; creates tables on first use
   worker/
-    worker.py            # Celery app + hello_task; includes llm task
+    worker.py            # Celery app; includes llm, resume, workflow tasks
     rate_limiter.py      # Redis token bucket (Phase 2)
     tasks/llm.py         # llm_task: state + retries + metrics (Phase 4)
+    tasks/resume.py      # resume_parse_task, resume_screen_task (optional workflow_id)
+    tasks/workflow.py    # workflow_tick: advances workflow run
 docker-compose.yml       # Redis, Postgres, Pushgateway, Prometheus, Grafana
 ```

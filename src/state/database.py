@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from config.settings import settings
-from src.state.models import Base, TaskState
+from src.state.models import Base, TaskState, WorkflowRun
 
 _engine = None
 _SessionLocal = None
